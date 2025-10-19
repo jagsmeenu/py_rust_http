@@ -1,0 +1,91 @@
+{
+  "dashboard": {
+    "title": "HTTP Parallel Client Metrics",
+    "panels": [
+      {
+        "gridPos": {"h": 8, "w": 12, "x": 0, "y": 8},
+        "id": 3,
+        "targets": [
+          {
+            "expr": "batch_request_duration_seconds",
+            "legendFormat": "{{method}}"
+          }
+        ],
+        "title": "Batch Duration (s)",
+        "type": "graph"
+      },
+      {
+        "gridPos": {"h": 8, "w": 12, "x": 12, "y": 8},
+        "id": 4,
+        "targets": [
+          {
+            "expr": "batch_request_size",
+            "legendFormat": "Batch Size"
+          }
+        ],
+        "title": "Requests per Batch",
+        "type": "graph"
+      },
+      {
+        "gridPos": {"h": 8, "w": 12, "x": 0, "y": 16},
+        "id": 5,
+        "targets": [
+          {
+            "expr": "active_requests",
+            "legendFormat": "Active Requests"
+          }
+        ],
+        "title": "Active Requests",
+        "type": "graph"
+      },
+      {
+        "gridPos": {"h": 8, "w": 12, "x": 12, "y": 16},
+        "id": 6,
+        "targets": [
+          {
+            "expr": "serialization_duration_seconds",
+            "legendFormat": "{{operation}}"
+          }
+        ],
+        "title": "Serialization Duration (s)",
+        "type": "graph"
+      }
+    ],
+    "refresh": "5s",
+    "schemaVersion": 16,
+    "style": "dark",
+    "tags": ["http", "performance"],
+    "time": {"from": "now-15m", "to": "now"},
+    "timezone": "browser",
+    "uid": "http-parallel-metrics",
+    "version": 1
+  }
+} 8, "w": 12, "x": 0, "y": 0},
+        "id": 1,
+        "targets": [
+          {
+            "expr": "rate(http_request_total[1m])",
+            "legendFormat": "{{method}} - {{status}}"
+          }
+        ],
+        "title": "Request Rate (req/s)",
+        "type": "graph"
+      },
+      {
+        "gridPos": {"h": 8, "w": 12, "x": 12, "y": 0},
+        "id": 2,
+        "targets": [
+          {
+            "expr": "histogram_quantile(0.95, rate(http_request_duration_seconds_bucket[1m]))",
+            "legendFormat": "p95 - {{method}}"
+          },
+          {
+            "expr": "histogram_quantile(0.50, rate(http_request_duration_seconds_bucket[1m]))",
+            "legendFormat": "p50 - {{method}}"
+          }
+        ],
+        "title": "Request Duration (s)",
+        "type": "graph"
+      },
+      {
+        "gridPos": {"h":
