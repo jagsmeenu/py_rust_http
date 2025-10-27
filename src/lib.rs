@@ -1,5 +1,5 @@
 use pyo3::prelude::*;
-use pyo3::types::PyList;
+use pyo3::types::{PyList, PyListMethods};
 use reqwest::Client;
 use serde_json::Value;
 use std::collections::HashMap;
@@ -10,7 +10,6 @@ use prometheus::{
     HistogramVec, CounterVec, Gauge, TextEncoder, Encoder,
 };
 use lazy_static::lazy_static;
-use std::sync::Mutex;
 
 lazy_static! {
     static ref REQUEST_DURATION: HistogramVec = register_histogram_vec!(
@@ -68,6 +67,17 @@ impl HttpClient {
     #[new]
     #[pyo3(signature = (timeout_secs=30, max_connections=100))]
     fn new(timeout_secs: u64, max_connections: usize) -> PyResult<Self> {
+        if timeout_secs == 0 {
+            return Err(PyErr::new::<pyo3::exceptions::PyValueError, _>(
+                "timeout_secs must be greater than 0"
+            ));
+        }
+        if max_connections == 0 {
+            return Err(PyErr::new::<pyo3::exceptions::PyValueError, _>(
+                "max_connections must be greater than 0"
+            ));
+        }
+
         let client = Client::builder()
             .timeout(Duration::from_secs(timeout_secs))
             .pool_max_idle_per_host(max_connections)
@@ -88,22 +98,42 @@ impl HttpClient {
         &self,
         endpoint: String,
         method: String,
-        requests: &PyList,
+        requests: &Bound<'_, PyList>,
     ) -> PyResult<(Vec<String>, HashMap<String, f64>)> {
+        // Validate inputs
+        if endpoint.is_empty() {
+            return Err(PyErr::new::<pyo3::exceptions::PyValueError, _>(
+                "endpoint cannot be empty"
+            ));
+        }
+        if requests.len() == 0 {
+            return Err(PyErr::new::<pyo3::exceptions::PyValueError, _>(
+                "requests list cannot be empty"
+            ));
+        }
+
         let batch_start = Instant::now();
         let rt = Runtime::new()
             .map_err(|e| PyErr::new::<pyo3::exceptions::PyRuntimeError, _>(e.to_string()))?;
 
         let method_upper = method.to_uppercase();
+        
+        // Validate HTTP method
+        if method_upper != "GET" && method_upper != "POST" {
+            return Err(PyErr::new::<pyo3::exceptions::PyValueError, _>(
+                format!("Unsupported HTTP method: {}. Only GET and POST are supported", method)
+            ));
+        }
         let mut tasks = Vec::new();
 
         // Parse requests from Python
         let parse_start = Instant::now();
         for item in requests.iter() {
-            let tuple: &pyo3::types::PyTuple = item.downcast()?;
+            let tuple = item.downcast::<pyo3::types::PyTuple>()?;
             
             let payload_str: String = tuple.get_item(0)?.extract()?;
-            let query_params_dict: &pyo3::types::PyDict = tuple.get_item(1)?.downcast()?;
+            let query_params_item = tuple.get_item(1)?;
+            let query_params_dict = query_params_item.downcast::<pyo3::types::PyDict>()?;
             
             let mut query_params = HashMap::new();
             for (key, value) in query_params_dict.iter() {
@@ -220,7 +250,7 @@ async fn execute_single_request(
 
     let response = request_builder.send().await?;
     let status = response.status();
-    let status_code = status.as_u16();
+    let _status_code = status.as_u16();
     let body = response.text().await?;
 
     let duration = start.elapsed().as_secs_f64();
@@ -238,7 +268,7 @@ async fn execute_single_request(
 }
 
 #[pymodule]
-fn rust_http_parallel(_py: Python, m: &PyModule) -> PyResult<()> {
+fn rust_http_parallel(m: &Bound<'_, PyModule>) -> PyResult<()> {
     m.add_class::<HttpClient>()?;
     Ok(())
 }

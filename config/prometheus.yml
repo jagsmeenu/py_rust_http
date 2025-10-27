@@ -4,12 +4,16 @@ global:
   scrape_timeout: 4s
 
 scrape_configs:
+  # Metrics server exposing Rust HTTP client metrics
   - job_name: 'rust_http_client'
     static_configs:
-      - targets: ['localhost:9090']
+      - targets: ['127.0.0.1:9090']
         labels:
           service: 'http_parallel_client'
   
+  # Prometheus self-monitoring
   - job_name: 'prometheus'
     static_configs:
-      - targets: ['localhost:9091']
+      - targets: ['127.0.0.1:9091']
+        labels:
+          service: 'prometheus'

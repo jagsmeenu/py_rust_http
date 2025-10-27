@@ -39,6 +39,9 @@ class ParallelHttpClient:
         Returns:
             Tuple of (List of response bodies, metrics dictionary)
         """
+        if not requests:
+            raise ValueError("requests list cannot be empty")
+        
         python_start = time.perf_counter()
         
         # Convert payload dicts to JSON strings
@@ -117,7 +120,7 @@ if __name__ == "__main__":
     
     try:
         results, metrics = client.execute(
-            endpoint="http://localhost/api/get",
+            endpoint="http://localhost:8000/api/get",
             method="GET",
             requests=get_requests
         )
@@ -142,7 +145,7 @@ if __name__ == "__main__":
     
     try:
         results, metrics = client.execute(
-            endpoint="http://localhost/api/post",
+            endpoint="http://localhost:8000/api/post",
             method="POST",
             requests=post_requests
         )

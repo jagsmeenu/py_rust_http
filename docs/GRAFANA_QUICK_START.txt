@@ -1,0 +1,135 @@
+╔══════════════════════════════════════════════════════════════════════╗
+║           GRAFANA DASHBOARD - QUICK START CHEAT SHEET               ║
+╚══════════════════════════════════════════════════════════════════════╝
+
+┌─────────────────────────────────────────────────────────────────────┐
+│  STEP 1: OPEN GRAFANA                                               │
+└─────────────────────────────────────────────────────────────────────┘
+  Browser → http://localhost:3000
+  Username: admin
+  Password: admin
+
+┌─────────────────────────────────────────────────────────────────────┐
+│  STEP 2: CREATE DASHBOARD                                           │
+└─────────────────────────────────────────────────────────────────────┘
+  1. Click "+" icon in left sidebar
+  2. Click "Dashboard"
+  3. Click "+ Add visualization"
+  4. Select "Prometheus"
+
+┌─────────────────────────────────────────────────────────────────────┐
+│  STEP 3: ADD YOUR FIRST PANEL                                       │
+└─────────────────────────────────────────────────────────────────────┘
+  In the Query box, type:
+  
+  sum(http_request_total)
+  
+  Set Title: Total HTTP Requests
+  Click "Apply" (top-right)
+
+┌─────────────────────────────────────────────────────────────────────┐
+│  STEP 4: ADD MORE PANELS (CLICK "ADD" AT TOP)                      │
+└─────────────────────────────────────────────────────────────────────┘
+
+  PANEL 2 - Request Rate:
+  Query:  rate(http_request_total[1m])
+  Title:  Request Rate
+  Type:   Time series
+
+  PANEL 3 - Response Time:
+  Query:  histogram_quantile(0.95, rate(http_request_duration_seconds_bucket[1m]))
+  Title:  Response Time (p95)
+  Type:   Time series
+
+  PANEL 4 - Batch Size:
+  Query:  batch_request_size
+  Title:  Batch Size
+  Type:   Gauge
+
+┌─────────────────────────────────────────────────────────────────────┐
+│  STEP 5: SAVE DASHBOARD                                             │
+└─────────────────────────────────────────────────────────────────────┘
+  1. Click "Save" icon (top-right) 💾
+  2. Enter name: "My HTTP Metrics"
+  3. Click "Save"
+
+┌─────────────────────────────────────────────────────────────────────┐
+│  STEP 6: ENABLE AUTO-REFRESH                                        │
+└─────────────────────────────────────────────────────────────────────┘
+  Top-right → Clock icon → Refresh every → Select "5s"
+
+╔══════════════════════════════════════════════════════════════════════╗
+║                        TROUBLESHOOTING                               ║
+╚══════════════════════════════════════════════════════════════════════╝
+
+  ❌ NO DATA SHOWING?
+  → Run: python .\continuous_traffic.py
+  → Change time range to "Last 5 minutes" (top-right)
+
+  ❌ CAN'T LOGIN?
+  → Username: admin (lowercase)
+  → Password: admin (lowercase)
+
+  ❌ CAN'T FIND "+" ICON?
+  → Look in left sidebar (dark panel)
+  → Try: Menu → Dashboards → New Dashboard
+
+╔══════════════════════════════════════════════════════════════════════╗
+║                     GRAFANA NAVIGATION MAP                           ║
+╚══════════════════════════════════════════════════════════════════════╝
+
+  LEFT SIDEBAR:
+  ┌──────────────────┐
+  │ ☰  Menu          │
+  │ 🏠 Home          │
+  │ 🔍 Search        │
+  │ +  Create        │ ← START HERE!
+  │ 📊 Dashboards    │
+  │ ⭐ Starred       │
+  │ 📁 Explore       │
+  │ 🔔 Alerting      │
+  │ ⚙️  Configuration│
+  └──────────────────┘
+
+  TOP-RIGHT (When in Dashboard):
+  ┌──────────────────────────────────────────┐
+  │ [Time Range] [Refresh ▼] [🔄] [💾 Save] │
+  └──────────────────────────────────────────┘
+
+╔══════════════════════════════════════════════════════════════════════╗
+║                         USEFUL LINKS                                 ║
+╚══════════════════════════════════════════════════════════════════════╝
+
+  Grafana:    http://localhost:3000
+  Prometheus: http://localhost:9091
+  Backend:    http://localhost:8000
+  Metrics:    http://localhost:9090/metrics
+
+╔══════════════════════════════════════════════════════════════════════╗
+║                    COPY-PASTE QUERIES                                ║
+╚══════════════════════════════════════════════════════════════════════╝
+
+  Total Requests:
+  sum(http_request_total)
+
+  Request Rate:
+  rate(http_request_total[1m])
+
+  Response Time (95th percentile):
+  histogram_quantile(0.95, rate(http_request_duration_seconds_bucket[1m]))
+
+  Response Time (Median):
+  histogram_quantile(0.50, rate(http_request_duration_seconds_bucket[1m]))
+
+  Batch Size:
+  batch_request_size
+
+  Success Rate (%):
+  sum(rate(http_request_total{status="success"}[1m])) / sum(rate(http_request_total[1m])) * 100
+
+═══════════════════════════════════════════════════════════════════════
+
+For detailed step-by-step guide, see: GRAFANA_STEP_BY_STEP.md
+For advanced topics, see: GRAFANA_DASHBOARD_GUIDE.md
+
+═══════════════════════════════════════════════════════════════════════

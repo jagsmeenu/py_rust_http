@@ -1,499 +1,247 @@
-# Rust HTTP Parallel Library with Metrics & Observability
+# 🚀 Rust HTTP Parallel Client with Monitoring
 
-A high-performance Rust library for parallel HTTP requests with Python bindings, comprehensive metrics tracking, and real-time visualization. Everything runs in a single Docker container.
+A high-performance HTTP client library built with Rust and Python, featuring parallel request execution, Prometheus metrics, and real-time Grafana dashboards.
 
-## Features
+## ✨ Features
 
-- **Parallel Requests**: Execute multiple HTTP requests concurrently using Tokio async runtime
-- **Low Latency**: Optimized connection pooling, HTTP/2, TCP keepalive
-- **Comprehensive Metrics**: Track request duration, serialization time, batch performance
-- **Real-time Monitoring**: Prometheus + Grafana dashboards
-- **Python Bindings**: Easy-to-use Python interface via PyO3
-- **Zero Latency Impact**: Metrics collection runs in separate process
-- **Single Container**: Everything managed by Supervisor
+- 🚄 **High-Performance Parallel Requests** - Rust-powered async HTTP client
+- 📊 **Real-time Metrics** - Prometheus integration with detailed metrics
+- 📈 **Live Dashboards** - Grafana visualization with automatic data generation
+- 🐳 **Docker Ready** - Complete containerized setup with all services
+- 🔧 **Easy to Use** - Simple Python API wrapping Rust performance
+- 🎯 **Production Ready** - Built-in monitoring and observability
 
-## Architecture
+## 🎯 Quick Start
 
-```
-┌─────────────────────────────────────────────────────────┐
-│                    Docker Container                      │
-├─────────────────────────────────────────────────────────┤
-│  Nginx (Port 80)          - Reverse Proxy               │
-│  Backend (Port 8080)      - Mock REST API               │
-│  Metrics Server (Port 9090) - Metrics Endpoint          │
-│  Prometheus (Port 9091)   - Metrics Storage             │
-│  Grafana (Port 3000)      - Visualization Dashboard     │
-│  Python Client            - Your Application            │
-└─────────────────────────────────────────────────────────┘
+### 1. Start the Services
+
+```powershell
+# Build and start Docker container with all services
+cd docker
+docker build -t py_rust_http:latest -f Dockerfile ..
+docker run -d -p 8000:8000 -p 8080:8080 -p 9090:9090 -p 9091:9091 -p 3000:3000 --name py_rust_http_container py_rust_http:latest
 ```
 
-## Metrics Captured
+### 2. Access the Services
 
-### Rust-Side Metrics (Zero-Copy, Async)
-- **Request Duration**: Per-request latency (p50, p95, p99)
-- **Request Count**: Total requests by method and status
-- **Batch Duration**: Total time to complete all parallel requests
-- **Batch Size**: Number of requests in each batch
-- **Serialization Time**: JSON encoding/decoding duration
-- **Active Requests**: Current in-flight requests
+| Service | URL | Purpose |
+|---------|-----|---------|
+| **Backend API** | http://localhost:8000 | Main application endpoints |
+| **Metrics** | http://localhost:9090/metrics | Prometheus metrics |
+| **Prometheus** | http://localhost:9091 | Metrics database |
+| **Grafana** | http://localhost:3000 | Dashboard (admin/admin) |
 
-### Python-Side Metrics
-- **Total Python Time**: End-to-end timing including FFI overhead
-- **Serialization Time**: Python dict to JSON conversion
-- **Rust Execution Time**: Pure Rust execution duration
-- **Parse Duration**: Request parsing time
-- **Deserialization Duration**: Response processing time
+### 3. View Live Metrics
 
-## Quick Start
+The container automatically generates continuous traffic, so your metrics are always live!
 
-### Build and Run
+```powershell
+# Watch live traffic
+docker logs py_rust_http_container -f
 
-```bash
-# Build the image
-docker build -t rust-http-metrics .
-
-# Run the container (expose all ports)
-docker run -d \
-  -p 80:80 \
-  -p 3000:3000 \
-  -p 9090:9090 \
-  -p 9091:9091 \
-  --name http-metrics \
-  rust-http-metrics
-
-# Wait for services to start (30 seconds)
-sleep 30
+# Check current metrics
+curl http://localhost:9090/metrics | Select-String "http_request"
 ```
 
-### Access Dashboards
+## 📊 Grafana Dashboard
 
-- **Grafana Dashboard**: http://localhost:3000 (login: admin/admin)
-- **Prometheus UI**: http://localhost:9091
-- **Metrics Endpoint**: http://localhost:9090/metrics
-- **API Health**: http://localhost/health
+Create your dashboard by following the step-by-step guide:
 
-### Run Example Client
+👉 **See:** [`docs/CREATE_DASHBOARD_MANUALLY.md`](docs/CREATE_DASHBOARD_MANUALLY.md)
 
-```bash
-# Run the example client
-docker exec -it http-metrics python3 /app/client.py
+Quick queries to get started:
+```promql
+# Request rate
+rate(http_request_total[1m])
 
-# Run comprehensive benchmark
-docker exec -it http-metrics python3 /app/benchmark.py
+# Total requests
+sum(http_request_total)
 
-# Get interactive shell
-docker exec -it http-metrics bash
+# Response time (95th percentile)
+histogram_quantile(0.95, rate(http_request_duration_seconds_bucket[1m]))
 ```
 
-## Usage Examples
-
-### Basic Usage with Metrics
+## 🔧 Using the Python API
 
 ```python
-from rust_http_parallel import ParallelHttpClient
+from python.client import ParallelHttpClient
 
 # Initialize client
 client = ParallelHttpClient(timeout_secs=30, max_connections=100)
 
-# Prepare requests
+# Prepare requests (params/headers for GET, payload for POST)
 requests = [
-    ({"user_id": i, "action": "create"}, {"batch": "test"})
-    for i in range(100)
+    ({}, {"user_id": "1", "action": "login"}),  # GET
+    ({}, {"user_id": "2", "action": "view"}),
 ]
 
-# Execute and get metrics
+# Execute parallel requests
 results, metrics = client.execute(
-    endpoint="http://localhost/api/users",
-    method="POST",
+    endpoint="http://localhost:8000/get",
+    method="GET",
     requests=requests
 )
 
-# Print detailed metrics
-client.print_metrics(metrics)
-
-# Output:
-# === Batch Metrics ===
-# Python Total:        523.45 ms
-#   - Serialization:   12.34 ms
-# Rust Total:          510.23 ms
-#   - Parse:           8.45 ms
-#   - Execution:       485.67 ms
-#   - Deserialization: 16.11 ms
-# Total Duration:      510.23 ms
-# Request Count:       100
-# Avg per Request:     4.86 ms
+print(f"✅ Successful: {metrics['successful_requests']}")
+print(f"⏱️  Duration: {metrics['total_python_time_ms']}ms")
 ```
 
-### Advanced Usage - Continuous Monitoring
-
-```python
-import time
-from rust_http_parallel import ParallelHttpClient
-
-client = ParallelHttpClient(timeout_secs=30, max_connections=200)
-
-# Run continuous load
-for batch_num in range(10):
-    requests = [
-        ({"batch": batch_num, "item": i}, {"action": "process"})
-        for i in range(50)
-    ]
-    
-    results, metrics = client.execute(
-        endpoint="http://localhost/api/process",
-        method="POST",
-        requests=requests
-    )
-    
-    print(f"Batch {batch_num}: {metrics['throughput_rps']:.2f} req/s")
-    time.sleep(1)
-
-# Get overall metrics
-print(client.get_metrics())
-
-# Get Prometheus metrics
-print(client.get_prometheus_metrics())
-```
-
-### GET Requests Example
-
-```python
-client = ParallelHttpClient()
-
-# Multiple GET requests with different query params
-get_requests = [
-    ({}, {"user_id": str(i), "fields": "name,email"})
-    for i in range(1, 51)
-]
-
-results, metrics = client.execute(
-    endpoint="http://localhost/api/users",
-    method="GET",
-    requests=get_requests
-)
-
-print(f"Completed {len(results)} GET requests")
-print(f"Average latency: {metrics['avg_latency_ms']:.3f} ms")
-```
-
-## Metrics Endpoints
-
-### Prometheus Metrics Format
-
-Access raw metrics at `http://localhost:9090/metrics`:
-
-```prometheus
-# HELP http_request_duration_seconds HTTP request duration in seconds
-# TYPE http_request_duration_seconds histogram
-http_request_duration_seconds_bucket{method="POST",status="success",le="0.005"} 45
-http_request_duration_seconds_bucket{method="POST",status="success",le="0.01"} 89
-http_request_duration_seconds_sum{method="POST",status="success"} 12.5
-http_request_duration_seconds_count{method="POST",status="success"} 100
-
-# HELP http_request_total Total HTTP requests
-# TYPE http_request_total counter
-http_request_total{method="POST",status="success"} 100
-
-# HELP batch_request_duration_seconds Batch request duration in seconds
-# TYPE batch_request_duration_seconds histogram
-batch_request_duration_seconds_sum{method="POST"} 0.523
-
-# HELP batch_request_size Number of requests in batch
-# TYPE batch_request_size gauge
-batch_request_size 100
-
-# HELP active_requests Number of active requests
-# TYPE active_requests gauge
-active_requests 0
-
-# HELP serialization_duration_seconds JSON serialization duration
-# TYPE serialization_duration_seconds histogram
-serialization_duration_seconds_sum{operation="request"} 0.012
-serialization_duration_seconds_sum{operation="response"} 0.016
-```
-
-### Query Prometheus Metrics
-
-Using PromQL in Prometheus UI (`http://localhost:9091`):
-
-```promql
-# Request rate per second
-rate(http_request_total[1m])
-
-# 95th percentile latency
-histogram_quantile(0.95, rate(http_request_duration_seconds_bucket[1m]))
-
-# Average batch size
-avg(batch_request_size)
-
-# Throughput (requests per second)
-sum(rate(http_request_total[1m]))
-```
-
-## Grafana Dashboard
-
-The pre-configured dashboard includes:
-
-1. **Request Rate Graph**: Real-time req/s by method and status
-2. **Latency Percentiles**: p50, p95, p99 request duration
-3. **Batch Duration**: Time to complete parallel batches
-4. **Batch Size**: Number of requests per batch
-5. **Active Requests**: Current in-flight requests
-6. **Serialization Time**: JSON encoding/decoding overhead
-
-Access at: `http://localhost:3000/d/http-parallel-metrics`
-
-### Custom Grafana Queries
-
-Add your own panels with these queries:
-
-```promql
-# Error rate
-sum(rate(http_request_total{status="error"}[1m])) / sum(rate(http_request_total[1m]))
-
-# Average request duration
-rate(http_request_duration_seconds_sum[1m]) / rate(http_request_duration_seconds_count[1m])
-
-# Requests per batch over time
-avg_over_time(batch_request_size[5m])
-```
-
-## Benchmarking
-
-Run comprehensive benchmarks:
-
-```bash
-docker exec -it http-metrics python3 /app/benchmark.py
-```
-
-Sample output:
+## 📁 Project Structure
 
 ```
-============================================================
-Benchmark: Large GET (100 reqs)
-============================================================
-Requests: 100
-Method: GET
-Payload Size: small
-Endpoint: http://localhost/api/get
-
-Running benchmark...
-────────────────────────────────────────────────────────────
-RESULTS
-────────────────────────────────────────────────────────────
-✓ Total Requests:     100
-✓ Python Total:       245.67 ms
-✓ Rust Total:         238.45 ms
-  - Parse:            5.23 ms
-  - Execution:        220.12 ms
-  - Deserialization:  13.10 ms
-✓ Avg Latency:        2.201 ms/req
-✓ Throughput:         419.47 req/s
-✓ Overhead:           7.22 ms
-────────────────────────────────────────────────────────────
+py_rust_http/
+├── src/                    # Rust source code
+│   └── lib.rs             # Main Rust library
+├── python/                # Python modules
+│   ├── client.py          # High-level Python API
+│   ├── backend_server.py  # Flask backend server
+│   └── metrics_server.py  # Prometheus metrics + traffic generator
+├── docker/                # Docker configuration
+│   ├── Dockerfile         # Multi-stage build
+│   └── supervisord.conf   # Service orchestration
+├── config/                # Configuration files
+│   ├── prometheus.yml     # Prometheus config
+│   ├── grafana-*.yml      # Grafana provisioning
+│   └── nginx.conf         # Reverse proxy config
+├── docs/                  # Documentation
+│   ├── CREATE_DASHBOARD_MANUALLY.md
+│   ├── GRAFANA_EXACT_STEPS.md
+│   └── INTERNAL_TRAFFIC_GENERATOR.md
+└── tests/                 # Test suite
 ```
 
-## Configuration
-
-### Adjust Connection Pool
-
-```python
-# Higher concurrency for large batches
-client = ParallelHttpClient(
-    timeout_secs=60,
-    max_connections=500
-)
-```
-
-### Modify Prometheus Scrape Interval
-
-Edit `prometheus.yml`:
-
-```yaml
-global:
-  scrape_interval: 5s  # Change to 1s, 10s, etc.
-```
-
-Rebuild container after changes.
-
-### Nginx Performance Tuning
-
-Edit `nginx.conf`:
-
-```nginx
-worker_connections 8192;  # Increase for high load
-keepalive 64;             # More upstream connections
-```
-
-## Monitoring Best Practices
-
-1. **Low Latency Focus**: Metrics collection happens asynchronously in separate process
-2. **Batch Size**: Keep batches between 50-200 requests for optimal performance
-3. **Watch Active Requests**: Should return to 0 between batches
-4. **Serialization Overhead**: Should be < 5% of total duration
-5. **Error Rate**: Monitor `http_request_total{status="error"}`
-
-## Service Management
-
-### Check Service Status
-
-```bash
-# View all services
-docker exec -it http-metrics supervisorctl status
-
-# Output:
-# backend                          RUNNING   pid 123, uptime 0:05:00
-# grafana                          RUNNING   pid 124, uptime 0:05:00
-# metrics_server                   RUNNING   pid 125, uptime 0:05:00
-# nginx                            RUNNING   pid 126, uptime 0:05:00
-# prometheus                       RUNNING   pid 127, uptime 0:05:00
-```
-
-### View Logs
-
-```bash
-# All logs
-docker logs -f http-metrics
-
-# Specific service logs
-docker exec -it http-metrics supervisorctl tail -f prometheus
-docker exec -it http-metrics supervisorctl tail -f grafana
-docker exec -it http-metrics tail -f /var/log/nginx/access.log
-```
-
-### Restart Services
-
-```bash
-# Restart specific service
-docker exec -it http-metrics supervisorctl restart prometheus
-
-# Restart all
-docker exec -it http-metrics supervisorctl restart all
-```
-
-## Troubleshooting
-
-### Grafana Not Loading
-
-```bash
-# Check Grafana logs
-docker exec -it http-metrics supervisorctl tail grafana
-
-# Verify Grafana is running
-docker exec -it http-metrics curl http://localhost:3000/api/health
-```
-
-### No Metrics in Prometheus
-
-```bash
-# Check metrics endpoint
-docker exec -it http-metrics curl http://localhost:9090/metrics
-
-# Verify Prometheus targets
-# Visit: http://localhost:9091/targets
-```
-
-### High Latency
-
-Check metrics to identify bottleneck:
-
-```python
-results, metrics = client.execute(...)
-
-# If parse_duration_ms is high: Simplify payload structure
-# If execution_duration_ms is high: Check backend performance
-# If deserialization_duration_ms is high: Reduce response size
-```
-
-### Connection Errors
-
-```bash
-# Check backend is running
-docker exec -it http-metrics supervisorctl status backend
-
-# Test backend directly
-docker exec -it http-metrics curl http://localhost:8080/
-```
-
-## Performance Characteristics
-
-Based on benchmarks with mock backend:
-
-| Batch Size | Avg Latency | Throughput | Total Duration |
-|------------|-------------|------------|----------------|
-| 10 reqs    | 2.1 ms      | 476 req/s  | 21 ms          |
-| 50 reqs    | 2.3 ms      | 462 req/s  | 108 ms         |
-| 100 reqs   | 2.2 ms      | 455 req/s  | 220 ms         |
-| 500 reqs   | 2.4 ms      | 417 req/s  | 1.2 s          |
-
-**Note**: Actual performance depends on backend latency and network conditions.
-
-## Project Structure
+## 🏗️ Architecture
 
 ```
-.
-├── Cargo.toml                   # Rust dependencies
-├── src/
-│   └── lib.rs                   # Rust library with Prometheus metrics
-├── client.py                    # Python client with timing
-├── metrics_server.py            # Metrics HTTP endpoint
-├── benchmark.py                 # Comprehensive benchmark suite
-├── Dockerfile                   # Multi-stage build
-├── nginx.conf                   # Nginx with metrics proxying
-├── prometheus.yml               # Prometheus configuration
-├── grafana-datasource.yml       # Grafana datasource config
-├── grafana-dashboard.json       # Pre-built dashboard
-├── supervisord.conf             # Process manager
-├── entrypoint.sh               # Container startup
-└── README.md
+┌─────────────────────────────────────────────────┐
+│           Docker Container                      │
+│                                                  │
+│  ┌──────────────┐    ┌──────────────┐          │
+│  │    Nginx     │───▶│   Backend    │          │
+│  │   (8000)     │    │   (8080)     │          │
+│  └──────────────┘    └──────────────┘          │
+│                                                  │
+│  ┌──────────────┐    ┌──────────────┐          │
+│  │   Metrics    │◀───│  Prometheus  │          │
+│  │   (9090)     │    │   (9091)     │          │
+│  └──────────────┘    └──────────────┘          │
+│         │                    │                   │
+│         │                    ▼                   │
+│         └──────────▶  ┌──────────────┐          │
+│                       │   Grafana    │          │
+│                       │   (3000)     │          │
+│                       └──────────────┘          │
+└─────────────────────────────────────────────────┘
 ```
 
-## Extending the System
+## 🧪 Running Tests
 
-### Add Custom Metrics in Rust
+```powershell
+# Install test dependencies
+pip install pytest
 
-Edit `src/lib.rs`:
+# Run all tests
+pytest tests/ -v
 
-```rust
-use prometheus::register_counter;
-
-lazy_static! {
-    static ref CUSTOM_METRIC: Counter = register_counter!(
-        "custom_metric_total",
-        "Description of custom metric"
-    ).unwrap();
-}
-
-// In your code:
-CUSTOM_METRIC.inc();
+# Run specific test
+pytest tests/test_client.py -v
 ```
 
-### Add Custom Grafana Panels
+## 📊 Available Metrics
 
-1. Access Grafana at http://localhost:3000
-2. Navigate to dashboard
-3. Click "Add Panel"
-4. Use PromQL queries to create visualizations
-5. Export JSON and save to `grafana-dashboard.json`
+| Metric | Type | Description |
+|--------|------|-------------|
+| `http_request_total` | Counter | Total HTTP requests |
+| `http_request_duration_seconds` | Histogram | Request latency |
+| `batch_request_duration_seconds` | Histogram | Batch processing time |
+| `batch_request_size` | Gauge | Requests per batch |
+| `active_requests` | Gauge | Currently processing |
+| `serialization_duration_seconds` | Histogram | JSON serialization time |
 
-### Replace Mock Backend
+## 📖 Documentation
 
-Edit `supervisord.conf`:
+- 📘 [Quick Start Guide](QUICK_START.md) - Get started in 5 minutes
+- 🎨 [Create Grafana Dashboard](docs/CREATE_DASHBOARD_MANUALLY.md) - Step-by-step dashboard creation
+- 📊 [Exact Steps for Beginners](docs/GRAFANA_EXACT_STEPS.md) - Visual guide with screenshots descriptions
+- 🔧 [Internal Traffic Generator](docs/INTERNAL_TRAFFIC_GENERATOR.md) - How automatic traffic generation works
+- 🏗️ [Service Architecture](config/SERVICE_ARCHITECTURE.md) - System design details
 
-```ini
-[program:backend]
-command=/usr/local/bin/your-backend --port 8080
-directory=/app
+## 🛠️ Development
+
+### Build from Source
+
+```powershell
+# Install Rust and Python dependencies
+pip install maturin
+
+# Build Rust extension
+maturin develop --release
+
+# Install Python dependencies
+pip install flask prometheus_client requests
 ```
 
-Or point to external backend in `nginx.conf`.
+### Local Development (Without Docker)
 
-## Requirements
+```powershell
+# Terminal 1: Start backend
+python python/backend_server.py
 
-- Docker 20.10+
-- 2GB RAM minimum
-- 4GB RAM recommended for high load
+# Terminal 2: Start metrics server
+python python/metrics_server.py
 
-## License
+# Terminal 3: Run your client code
+python your_script.py
+```
 
-MIT
+## 🐳 Docker Commands
+
+```powershell
+# Build image
+docker build -t py_rust_http:latest -f docker/Dockerfile .
+
+# Run container
+docker run -d -p 8000:8000 -p 9090:9090 -p 9091:9091 -p 3000:3000 --name py_rust_http_container py_rust_http:latest
+
+# View logs
+docker logs py_rust_http_container -f
+
+# Stop container
+docker stop py_rust_http_container
+
+# Remove container
+docker rm py_rust_http_container
+
+# Restart container
+docker restart py_rust_http_container
+```
+
+## 🎯 Use Cases
+
+- ✅ **Load Testing** - Test API endpoints with parallel requests
+- ✅ **API Monitoring** - Real-time performance metrics
+- ✅ **Batch Processing** - Process multiple requests efficiently
+- ✅ **Performance Benchmarking** - Measure and compare response times
+- ✅ **System Observability** - Complete metrics and dashboards
+
+## 🤝 Contributing
+
+Contributions are welcome! Please feel free to submit issues or pull requests.
+
+## 📜 License
+
+This project is open source and available under the MIT License.
+
+## 🙏 Acknowledgments
+
+Built with:
+- [Rust](https://www.rust-lang.org/) - Systems programming language
+- [PyO3](https://pyo3.rs/) - Python bindings for Rust
+- [Tokio](https://tokio.rs/) - Async runtime for Rust
+- [Reqwest](https://docs.rs/reqwest/) - HTTP client
+- [Prometheus](https://prometheus.io/) - Monitoring system
+- [Grafana](https://grafana.com/) - Analytics platform
+
+---
+
+**Made with ❤️ using Rust + Python**
