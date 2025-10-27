@@ -1,104 +1,104 @@
 #!/usr/bin/env python3
 """
-Quick test script for the backend server
+Integration tests for the backend server
 Tests that the backend responds correctly to GET and POST requests
 """
+import unittest
 import requests
 import json
+import pytest
 
-def test_backend(base_url="http://localhost:8080"):
-    """Test the backend server endpoints"""
+
+class TestBackendServer(unittest.TestCase):
+    """Integration tests for backend server endpoints"""
     
-    print("=" * 60)
-    print("Testing Backend Server")
-    print(f"Base URL: {base_url}")
-    print("=" * 60)
+    BASE_URL = "http://localhost:8080"
     
-    # Test root endpoint
-    print("\n1. Testing root endpoint (/)...")
-    try:
-        response = requests.get(f"{base_url}/")
-        print(f"   Status: {response.status_code}")
-        print(f"   Response: {response.json()}")
-        assert response.status_code == 200, "Root endpoint failed"
-        print("   ✓ Root endpoint working")
-    except Exception as e:
-        print(f"   ✗ Error: {e}")
-        return False
+    @classmethod
+    def setUpClass(cls):
+        """Check if backend server is running before tests"""
+        try:
+            response = requests.get(f"{cls.BASE_URL}/health", timeout=2)
+            if response.status_code != 200:
+                raise ConnectionError("Backend server not healthy")
+        except requests.exceptions.ConnectionError:
+            pytest.skip("Backend server is not running on localhost:8080")
     
-    # Test health endpoint
-    print("\n2. Testing health endpoint (/health)...")
-    try:
-        response = requests.get(f"{base_url}/health")
-        print(f"   Status: {response.status_code}")
-        print(f"   Response: {response.json()}")
-        assert response.status_code == 200, "Health endpoint failed"
-        print("   ✓ Health endpoint working")
-    except Exception as e:
-        print(f"   ✗ Error: {e}")
-        return False
-    
-    # Test GET endpoint
-    print("\n3. Testing GET endpoint (/get)...")
-    try:
-        params = {"user_id": "123", "action": "test"}
-        response = requests.get(f"{base_url}/get", params=params)
-        print(f"   Status: {response.status_code}")
+    def test_root_endpoint(self):
+        """Test root endpoint returns success"""
+        response = requests.get(f"{self.BASE_URL}/")
+        
+        self.assertEqual(response.status_code, 200)
         data = response.json()
-        print(f"   Response: {json.dumps(data, indent=2)}")
-        assert response.status_code == 200, "GET endpoint failed"
-        assert data['user_id'] == "123", "User ID mismatch"
-        assert data['action'] == "test", "Action mismatch"
-        print("   ✓ GET endpoint working")
-    except Exception as e:
-        print(f"   ✗ Error: {e}")
-        return False
+        self.assertIn("service", data)
+        self.assertIn("version", data)
+        self.assertIn("endpoints", data)
     
-    # Test POST endpoint
-    print("\n4. Testing POST endpoint (/post)...")
-    try:
+    def test_health_endpoint(self):
+        """Test health check endpoint"""
+        response = requests.get(f"{self.BASE_URL}/health")
+        
+        self.assertEqual(response.status_code, 200)
+        data = response.json()
+        self.assertIn("status", data)
+        self.assertEqual(data["status"], "healthy")
+    
+    def test_get_endpoint_with_params(self):
+        """Test GET endpoint with query parameters"""
+        params = {"user_id": "123", "action": "test"}
+        response = requests.get(f"{self.BASE_URL}/get", params=params)
+        
+        self.assertEqual(response.status_code, 200)
+        data = response.json()
+        self.assertEqual(data["user_id"], "123")
+        self.assertEqual(data["action"], "test")
+    
+    def test_get_endpoint_without_params(self):
+        """Test GET endpoint without parameters"""
+        response = requests.get(f"{self.BASE_URL}/get")
+        
+        self.assertEqual(response.status_code, 200)
+        data = response.json()
+        self.assertIsInstance(data, dict)
+    
+    def test_post_endpoint_with_json(self):
+        """Test POST endpoint with JSON payload"""
         params = {"action": "create", "batch": "test"}
         payload = {
             "name": "Test User",
             "email": "test@example.com",
             "data": {"id": 1, "value": "test"}
         }
+        
         response = requests.post(
-            f"{base_url}/post",
+            f"{self.BASE_URL}/post",
             params=params,
             json=payload
         )
-        print(f"   Status: {response.status_code}")
+        
+        self.assertEqual(response.status_code, 200)
         data = response.json()
-        print(f"   Response: {json.dumps(data, indent=2)}")
-        assert response.status_code == 200, "POST endpoint failed"
-        assert data['action'] == "create", "Action mismatch"
-        assert data['received_data']['name'] == "Test User", "Payload mismatch"
-        print("   ✓ POST endpoint working")
-    except Exception as e:
-        print(f"   ✗ Error: {e}")
-        return False
+        self.assertEqual(data["action"], "create")
+        self.assertIn("received_data", data)
+        self.assertEqual(data["received_data"]["name"], "Test User")
+        self.assertEqual(data["received_data"]["email"], "test@example.com")
     
-    print("\n" + "=" * 60)
-    print("✓ All backend tests passed!")
-    print("=" * 60)
-    return True
+    def test_post_endpoint_empty_payload(self):
+        """Test POST endpoint with empty payload"""
+        response = requests.post(f"{self.BASE_URL}/post", json={})
+        
+        self.assertEqual(response.status_code, 200)
+        data = response.json()
+        self.assertIn("received_data", data)
+    
+    def test_response_headers(self):
+        """Test that response includes proper headers"""
+        response = requests.get(f"{self.BASE_URL}/health")
+        
+        self.assertEqual(response.status_code, 200)
+        self.assertIn("content-type", response.headers)
+        self.assertIn("application/json", response.headers["content-type"])
 
 
 if __name__ == "__main__":
-    import sys
-    
-    # Check if backend is running
-    try:
-        response = requests.get("http://localhost:8080/health", timeout=2)
-        test_backend()
-    except requests.exceptions.ConnectionError:
-        print("\n❌ Backend server is not running!")
-        print("\nTo start the backend server, run:")
-        print("  python backend_server.py")
-        print("\nOr if using Docker:")
-        print("  start-container.bat")
-        sys.exit(1)
-    except Exception as e:
-        print(f"\n❌ Error connecting to backend: {e}")
-        sys.exit(1)
+    unittest.main(verbosity=2)
